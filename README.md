@@ -159,6 +159,14 @@ The plug-in shell (`vst/vfilter_vst.cpp`) is hand-written like `mpc-vst-rat`'s, 
 Build/deploy workflow: see `open-mpc/mpc-vst-plugins`' `docs/PORTING.md`. License: MIT.
 No affiliation with Access Music or Waldorf.
 
+## Zentrale (SeqHub, ab der Fassung vom 29.11.2026)
+
+V-Filter meldet seine Spuren laufend an die gemeinsame Zentrale der Force-Sequencer
+(`/dev/shm/forcehub-seq`, Datei `vst/seqhub.h`, gleich in allen beteiligten Repos). Das Plugin
+**Matrix** (ab 0.3.0) zeigt sie auf den Clip-Pads (Launch-Taste 2 blättert weiter) und auf dem iPad im
+Reiter „Zentrale“. Gemeldet wird der Step-Sequencer (NOTES) mit Tonhöhe, Trigger, Vokal und Pegel je Step und dem Lauflicht. Nur Anzeige: die Zentrale ändert an V-Filter nichts. Ohne Matrix kostet das
+praktisch nichts.
+
 ## Hinweis
 
 Entwickelt mit Unterstützung von Claude (Anthropic)

@@ -2,7 +2,7 @@
   "name": "V-Filter",
   "vendor": "lunarscraper",
   "uid": "VFlt",
-  "version": 1700,
+  "version": 1800,
   "so": "vfilter.so",
   "module": "module.json",
   "layout": "layout.conf",

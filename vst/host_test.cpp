@@ -17,6 +17,7 @@
 #include <string>
 #include <vector>
 #include <dlfcn.h>
+#include "seqhub.h"
 
 struct AEffect;
 typedef intptr_t (*audioMasterCallback)(AEffect *, int32_t, int32_t, intptr_t, void *, float);
@@ -486,6 +487,15 @@ int main(int argc, char **argv) {
             std::printf("  notes, one bar at 1/16: %d events%s\n", (int)v.size(), same ? ", as written (note, accent, rest, slide, held slide)" : "");
             if (!same) for (auto &x : v) std::printf("    %.3f %02x %d %d\n", x.b, x.st, x.d1, x.d2);
             CHECK(same && v.size() == 12, "the note lane did not play the steps as written (%d events)", (int)v.size());
+            {   /* the sequencer hub (seqhub.h): the step line as Matrix reads it; 2 s at 120 BPM end just short of quarter 4 = step 16 */
+                SeqHubReader hr; SeqHubData d{}; int slot = -1;
+                if (hr.open()) for (int i = 0; i < SEQHUB_SLOTS && slot < 0; i++) if (hr.read(i, d) && !std::strcmp(d.name, "V-Filter")) slot = i;
+                std::printf("  hub: slot %d, %s, len %d, pos %d, notes %d %d %d %d\n", slot, d.lane[0].name, d.lane[0].len, d.lane[0].pos,
+                            d.note[0][0], d.note[0][1], d.note[0][3], d.note[0][4]);
+                CHECK(slot >= 0 && d.kind == SEQHUB_MONO && d.nlanes == 1 && d.running && d.lane[0].ch == 3 && !d.lane[0].mute &&
+                      d.vel[0][0] == 96 && d.vel[0][1] == 127 && d.vel[0][2] == 0 && d.note[0][0] == 60 && d.note[0][1] == 61 &&
+                      d.note[0][3] == 63 && d.lane[0].pos >= 14 && d.lane[0].pos <= 15, "hub: the step line is not published as written");
+            }
             /* the second bar repeats it */
             clr(); run(e, 100, 0.0, 2.0);
             CHECK(events().size() == 12 && std::fabs(events()[0].b - 4.0) < 1e-6, "the second bar does not repeat");

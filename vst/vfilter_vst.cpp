@@ -15,6 +15,8 @@
  * input (also ones plugged in later, as in Acid FX / Euclidier FX); CCs on CONTROL CH (OFF, 1-16, start 12)
  * set the parameters - the map is cc_param() below and the README. A MIDI track can pick "Control In" as its
  * output port, and CC Map's LINK A reaches it too (it feeds every port named "Control In").
+ * SEQUENCER HUB (seqhub.h): every block publishes the 16-step line (note per step if NOTES is on, vowel and level
+ * per step, length, play position) to /dev/shm/forcehub-seq, where Matrix shows it. Display only.
  * MIT license (see ../LICENSE). No affiliation with Access Music or Waldorf.
  * ========================================================================== */
 #include <atomic>
@@ -30,6 +32,7 @@
 #include <vector>
 
 #include "params.h"
+#include "seqhub.h"   /* the sequencer hub: Matrix shows the step line (same file in every plugin repo) */
 #include "popup.h"    /* mpc-vst-plugins wrapper/popup.h, copied into build/ by build.sh */
 #include "vfilter_core.h"
 #ifndef NO_ALSA
@@ -113,6 +116,8 @@ struct Plugin {
     int ctl_port = -1;                 /* "Control In": CCs from controllers and MIDI tracks (0.6.0) */
     bool cc_high[128] = {false};       /* a CC button is above the middle: fires once per press */
     uint32_t rng = 0x9e3779b9u;
+    SeqHubWriter hub;                  /* the sequencer hub (audio thread after open) */
+    bool hub_ok = false;
 };
 
 static int IDX_CUTOFF, IDX_RESO, IDX_F2, IDX_DRIVE, IDX_SAT, IDX_EMPH, IDX_ENVAMT, IDX_ATTACK,
@@ -592,6 +597,34 @@ static void flush_pend0(Plugin *w) {
     if (std::fabs(w->pend0 - w->pend0_from) > 1e-6f) set_param_now(w, 0, w->pend0);
 }
 
+/* audio thread: the step line for the sequencer hub (commit() copies only when something changed) */
+static void hub_publish(Plugin *w, bool playing, double beat0, double tempo) {
+    SeqHubData &d = w->hub.draft();
+    d.kind = SEQHUB_MONO;
+    d.nlanes = 1;
+    d.running = playing;
+    d.bpm = (float)tempo;
+    const int len = clampi(ui(w, IDX_SEQLEN), 1, 16);
+    const double sb = SEQ_BEATS[clampi(ui(w, IDX_SEQRATE), 0, 7)];
+    const bool notes = ui(w, IDX_NOTES) == 1;
+    SeqHubLane &L = d.lane[0];
+    std::snprintf(L.name, sizeof L.name, "%s", ui(w, IDX_FLOW) == 1 ? "FLOW" : "STEPS");
+    L.len = (uint8_t)len;
+    L.ch = (uint8_t)clampi(ui(w, IDX_NCH), 1, 16);
+    L.mute = !notes;
+    if (playing) { long long k = (long long)std::floor(beat0 / sb + 1e-9) % len; L.pos = (int8_t)(k < 0 ? k + len : k); }
+    else L.pos = -1;
+    for (int s = 0; s < SEQHUB_STEPS; s++) {
+        const bool in = s < len;
+        const int t = in ? clampi(ui(w, IDX_ST[s]), 0, 4) : T_REST;
+        d.vel[0][s] = in && notes && t != T_REST ? (t == T_ACC || t == T_ACC_SLD ? 127 : 96) : 0;
+        d.note[0][s] = in ? (uint8_t)step_pitch(w, ui(w, IDX_SN[s])) : 0;
+        d.aux[0][s] = in ? (uint8_t)std::lround(clamp01(nrm(w, IDX_SV[s])) * 127) : 0;   /* vowel A..U */
+        d.aux[1][s] = in ? (uint8_t)std::lround(clamp01(nrm(w, IDX_SL[s])) * 127) : 0;   /* level */
+    }
+    w->hub.commit();
+}
+
 static void processReplacing(AEffect *e, float **in, float **out, int32_t n) {
     Plugin *w = (Plugin *)e->object;
     NoDenormals nd;
@@ -608,6 +641,7 @@ static void processReplacing(AEffect *e, float **in, float **out, int32_t n) {
     w->free_beat = beat0 + inc * n;
     if (w->free_beat > 1e7) w->free_beat = 0;
     notes_block(w, playing, beat0, inc, n);
+    if (w->hub_ok) hub_publish(w, playing, beat0, tempo);
     if (n > 0) w->dsp.process(w->p, in[0], in[1], out[0], out[1], (uint32_t)n, beat0, inc);
     for (int c = 0; c < 2; c++) {
         float *y = out[c];
@@ -887,6 +921,7 @@ extern "C" __attribute__((visibility("default"))) AEffect *VSTPluginMain(audioMa
     start_values(w);
     w->dsp.setSampleRate(w->sr);
     port_open(w);
+    w->hub_ok = w->hub.open("V-Filter", SEQHUB_MONO, 110, 40, 127);
     AEffect *e = &w->fx;
     std::memset(e, 0, sizeof *e);
     e->magic = 0x56737450;
