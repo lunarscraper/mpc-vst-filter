@@ -6,7 +6,7 @@ on:
       version:
         description: Version, e.g. 0.6.0
         required: true
-        default: 0.6.0
+        default: 0.8.0
       dry_run:
         description: Build only (zip + skin previews as run artifacts), no draft release
         type: boolean
@@ -14,13 +14,13 @@ on:
 
 jobs:
   vfilter:
-    uses: open-mpc/mpc-vst-plugins/.github/workflows/vst-release.yml@8e266cec8abd3d780e331404209c3e8b8f699c5c
+    uses: open-mpc/mpc-vst-plugins/.github/workflows/vst-release.yml@1af05b911e8580c8c2e473a1cc10119132e06eca
     permissions:
       contents: write
     with:
       tag: vfilter-vst-v${{ inputs.version }}
       version: ${{ inputs.version }}
-      tools_ref: 8e266cec8abd3d780e331404209c3e8b8f699c5c
+      tools_ref: 1af05b911e8580c8c2e473a1cc10119132e06eca
       vst_dir: vst
       build: bash vst/build.sh
       host_test: bash vst/test.sh
