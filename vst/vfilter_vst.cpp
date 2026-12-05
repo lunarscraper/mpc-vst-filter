@@ -17,6 +17,10 @@
  * output port, and CC Map's LINK A reaches it too (it feeds every port named "Control In").
  * SEQUENCER HUB (seqhub.h): every block publishes the 16-step line (note per step if NOTES is on, vowel and level
  * per step, length, play position) to /dev/shm/forcehub-seq, where Matrix shows it. Display only.
+ * TO CLIP (0.8.0, tab CLIP): writes CLIP LEN bars of the note lane into the clip selected on the Force through
+ * mpc-clip-bridge (clipbridge.h, its own worker thread): the steps as notes_block plays them (rate, length, gate,
+ * accents as velocity, slides overlapping, a slid-into same pitch held), with FLOW on the coming bars of the line
+ * (picked on a copy of FLOW's state by the same flow_pick(), so the live line is not touched).
  * MIT license (see ../LICENSE). No affiliation with Access Music or Waldorf.
  * ========================================================================== */
 #include <atomic>
@@ -34,6 +38,8 @@
 #include "params.h"
 #include "seqhub.h"   /* the sequencer hub: Matrix shows the step line (same file in every plugin repo) */
 #include "popup.h"    /* mpc-vst-plugins wrapper/popup.h, copied into build/ by build.sh */
+#include "clipbridge.h"   /* TO CLIP: mpc-clip-bridge client (own worker thread, no I/O on host threads) */
+#include <memory>
 #include "vfilter_core.h"
 #ifndef NO_ALSA
 #include <alsa/asoundlib.h>
@@ -118,6 +124,8 @@ struct Plugin {
     uint32_t rng = 0x9e3779b9u;
     SeqHubWriter hub;                  /* the sequencer hub (audio thread after open) */
     bool hub_ok = false;
+    std::unique_ptr<ClipBridge> clip;  /* TO CLIP */
+    unsigned clip_rev = 0;
 };
 
 static int IDX_CUTOFF, IDX_RESO, IDX_F2, IDX_DRIVE, IDX_SAT, IDX_EMPH, IDX_ENVAMT, IDX_ATTACK,
@@ -128,9 +136,9 @@ static int IDX_SV[16], IDX_SL[16];
 static int IDX_NOTES, IDX_ROOT, IDX_SCALE, IDX_NRANGE, IDX_NLEN, IDX_NCH, IDX_NRND;
 static int IDX_SN[16], IDX_ST[16];
 static int IDX_FLOW, IDX_FSPEED, IDX_FHEIGHT, IDX_FWIDTH, IDX_FDRIFT, IDX_FDENS;
-static int IDX_CTLCH;
+static int IDX_CTLCH, IDX_TOCLIP, IDX_CLIPBARS, IDX_CLIPST;
 enum { T_REST, T_NOTE, T_ACC, T_SLIDE, T_ACC_SLD };
-static bool is_trigger(int i) { return i >= 0 && (i == IDX_SEQRND || i == IDX_SEQINIT || i == IDX_NRND); }
+static bool is_trigger(int i) { return i >= 0 && (i == IDX_SEQRND || i == IDX_SEQINIT || i == IDX_NRND || i == IDX_TOCLIP); }
 /* SEQ RATE: step length in quarter notes (1/32 and 1/64 = two and four times the Force's 1/16 grid) */
 static const double SEQ_BEATS[8] = {1.0, 0.5, 1.0 / 3, 0.25, 1.0 / 6, 0.125, 1.0 / 12, 0.0625};
 
@@ -310,9 +318,10 @@ static void port_give(int n) { std::lock_guard<std::mutex> lk(g_port_lock); if (
  *   26 env amt  27 attack   28 decay     29 thresh   30 warmth     31 width      32 output
  *   40 vowel    41 formant  42 focus     43 vowel mix 44 vowel env 45 lfo rate   46 lfo depth 47 lfo shape
  *   50 seq rate 51 steps    52 seq vowel 53 seq gate 54 seq filter 55 glide      56 RANDOM    57 RESET
- *   60 notes    61 root     62 scale     63 range    64 length     65 midi ch    66 RND NOTES
+ *   60 notes    61 root     62 scale     63 range    64 length     65 midi ch    66 RND NOTES  67 TO CLIP  68 clip len
  *   70 flow     71 speed    72 height    73 width    74 drift      75 density
  *   80..95 vowel of steps 1..16           96..111 level of steps 1..16 */
+static void to_clip(Plugin *w);
 static int cc_param(int cc) {
     const int A[13] = {IDX_CUTOFF, IDX_RESO, IDX_F2, IDX_DRIVE, IDX_SAT, IDX_EMPH, IDX_ENVAMT, IDX_ATTACK, IDX_DECAY,
                        IDX_THRESH, IDX_WARMTH, IDX_WIDTH, IDX_OUTPUT};
@@ -324,6 +333,8 @@ static int cc_param(int cc) {
     if (cc >= 40 && cc <= 47) return V[cc - 40];
     if (cc >= 50 && cc <= 57) return S[cc - 50];
     if (cc >= 60 && cc <= 66) return N[cc - 60];
+    if (cc == 67) return IDX_TOCLIP;
+    if (cc == 68) return IDX_CLIPBARS;
     if (cc >= 70 && cc <= 75) return F[cc - 70];
     if (cc >= 80 && cc <= 95) return IDX_SV[cc - 80];
     if (cc >= 96 && cc <= 111) return IDX_SL[cc - 96];
@@ -340,6 +351,7 @@ static void control_in(Plugin *w, uint8_t status, uint8_t d1, uint8_t d2) {
     w->cc_high[d1] = high;
     if (is_trigger(i)) {
         if (!rising) return;
+        if (i == IDX_TOCLIP) { to_clip(w); return; }
         if (i == IDX_SEQRND) { pattern_random(w); notes_random(w); }
         else if (i == IDX_NRND) notes_random(w);
         else { pattern_init(w); notes_init(w); }
@@ -471,23 +483,35 @@ static void note_off_now(Plugin *w, double beat) {
     w->n_cur = -1;
 }
 /* ---- FLOW: an endless line in a swinging corridor --------------------------------------------------- */
-static float frnd(Plugin *w) { uint32_t x = w->frng; x ^= x << 13; x ^= x >> 17; x ^= x << 5; w->frng = x; return (x >> 8) * (1.0f / 16777216.0f); }
-/* the middle of the corridor at quarter b, in scale steps: a sine of SPEED bars, its phase and swing drifting */
-static float flow_center(Plugin *w, double b) {
-    const double bars = clampi(ui(w, IDX_FSPEED), 1, 16);
-    const double ph = 2.0 * 3.14159265358979 * b / (4.0 * bars) + w->f_phase;
-    return (float)(ui(w, IDX_FHEIGHT) * w->f_amp * std::sin(ph));
+/* FLOW's state and settings, so the same picker serves the live line (flow_step) and TO CLIP (a copy) */
+struct FlowCtx {
+    uint32_t rng; float phase, amp; int prev;
+    int scale, height, width, drift, dens, speed;
+};
+static float frnd(FlowCtx &c) { uint32_t x = c.rng; x ^= x << 13; x ^= x >> 17; x ^= x << 5; c.rng = x; return (x >> 8) * (1.0f / 16777216.0f); }
+static FlowCtx flow_ctx(Plugin *w) {
+    FlowCtx c;
+    c.rng = w->frng; c.phase = w->f_phase; c.amp = w->f_amp; c.prev = w->f_prev;
+    c.scale = clampi(ui(w, IDX_SCALE), 0, 7); c.height = ui(w, IDX_FHEIGHT); c.width = ui(w, IDX_FWIDTH);
+    c.drift = ui(w, IDX_FDRIFT); c.dens = ui(w, IDX_FDENS); c.speed = ui(w, IDX_FSPEED);
+    return c;
 }
-/* Writes step s (its note, trigger and level; the vowel stays) for the boundary at quarter b. Chosen like a
+/* the middle of the corridor at quarter b, in scale steps: a sine of SPEED bars, its phase and swing drifting */
+static float flow_center(const FlowCtx &c, double b) {
+    const double bars = clampi(c.speed, 1, 16);
+    const double ph = 2.0 * 3.14159265358979 * b / (4.0 * bars) + c.phase;
+    return (float)(c.height * c.amp * std::sin(ph));
+}
+/* Picks step s (its note, trigger and level; the vowel stays) for the boundary at quarter b. Chosen like a
  * rope swung up and down: near the curve (WIDTH = how far off it), chord tones (root, third, fifth of the scale)
  * and small steps from the last note preferred, an octave jump now and then; rests from DENSITY, slides on small
  * steps, accents near the crests; the level opens with the curve. */
-static void flow_step(Plugin *w, int s, double b) {
-    const float drift = ui(w, IDX_FDRIFT) / 100.0f;
-    w->f_phase += drift * 0.35f * (frnd(w) - 0.5f);                                   /* the wave never repeats exactly */
-    w->f_amp = std::min(1.0f, std::max(0.55f, w->f_amp + drift * 0.12f * (frnd(w) - 0.5f)));
-    const int sc = clampi(ui(w, IDX_SCALE), 0, 7), L = SCALE_LEN[sc];
-    const float c = flow_center(w, b), width = (float)ui(w, IDX_FWIDTH);
+static void flow_pick(FlowCtx &cx, int s, double b, int *note_out, int *type_out, float *level_out) {
+    const float drift = cx.drift / 100.0f;
+    cx.phase += drift * 0.35f * (frnd(cx) - 0.5f);                                   /* the wave never repeats exactly */
+    cx.amp = std::min(1.0f, std::max(0.55f, cx.amp + drift * 0.12f * (frnd(cx) - 0.5f)));
+    const int L = SCALE_LEN[cx.scale];
+    const float c = flow_center(cx, b), width = (float)cx.width;
     const int lo = std::max(-14, (int)std::floor(c - width - 1)), hi = std::min(14, (int)std::ceil(c + width + 1));
     float wsum = 0, wt[29];
     for (int d = lo; d <= hi; d++) {
@@ -497,30 +521,40 @@ static void flow_step(Plugin *w, int s, double b) {
         const bool chord = L == 12 ? (deg == 0 || deg == 3 || deg == 4 || deg == 7) : L == 5 ? (deg == 0 || deg == 2 || deg == 3)
                                                                                          : (deg == 0 || deg == 2 || deg == 4);
         if (chord) g *= 2.2f;                                        /* harmonic */
-        const int jump = std::abs(d - w->f_prev);
+        const int jump = std::abs(d - cx.prev);
         g *= jump == 0 ? 0.8f : 1.0f / (1.0f + 0.45f * (jump - 1));  /* small steps, a held note now and then */
         wt[d - lo] = g; wsum += g;
     }
-    int note = w->f_prev;
+    int note = cx.prev;
     if (wsum > 0) {
-        float r = frnd(w) * wsum;
+        float r = frnd(cx) * wsum;
         for (int d = lo; d <= hi; d++) { r -= wt[d - lo]; if (r <= 0) { note = d; break; } }
     }
-    if (frnd(w) < 0.06f && std::abs(note + L) <= 14 && std::fabs(note + L - c) <= width + L) note += L;   /* an octave up, rarely */
-    const float wave = ui(w, IDX_FHEIGHT) > 0 ? c / (float)ui(w, IDX_FHEIGHT) : 0.0f;                         /* -1 .. 1 */
+    if (frnd(cx) < 0.06f && std::abs(note + L) <= 14 && std::fabs(note + L - c) <= width + L) note += L;   /* an octave up, rarely */
+    const float wave = cx.height > 0 ? c / (float)cx.height : 0.0f;                                         /* -1 .. 1 */
     int t = T_NOTE;
-    const bool rest = frnd(w) > ui(w, IDX_FDENS) / 100.0f && s != 0;
+    const bool rest = frnd(cx) > cx.dens / 100.0f && s != 0;
     if (rest) t = T_REST;
     else {
-        const bool acc = frnd(w) < 0.12f + 0.2f * std::max(0.0f, wave);
-        const bool sld = frnd(w) < (std::abs(note - w->f_prev) <= 2 ? 0.3f : 0.08f);
+        const bool acc = frnd(cx) < 0.12f + 0.2f * std::max(0.0f, wave);
+        const bool sld = frnd(cx) < (std::abs(note - cx.prev) <= 2 ? 0.3f : 0.08f);
         t = acc ? (sld ? T_ACC_SLD : T_ACC) : (sld ? T_SLIDE : T_NOTE);
     }
-    const float level = rest ? 0.05f : std::min(1.0f, std::max(0.3f, 0.6f + 0.3f * wave + 0.25f * (frnd(w) - 0.5f)));
+    *level_out = rest ? 0.05f : std::min(1.0f, std::max(0.3f, 0.6f + 0.3f * wave + 0.25f * (frnd(cx) - 0.5f)));
+    *note_out = note;
+    *type_out = t;
+    if (!rest) cx.prev = note;
+}
+/* Writes step s of the live line for the boundary at quarter b. */
+static void flow_step(Plugin *w, int s, double b) {
+    FlowCtx c = flow_ctx(w);
+    int note, t;
+    float level;
+    flow_pick(c, s, b, &note, &t, &level);
+    w->frng = c.rng; w->f_phase = c.phase; w->f_amp = c.amp; w->f_prev = c.prev;
     set_ui(w, IDX_SN[s], note);
     set_step_type(w, s, t);
     set_norm(w, IDX_SL[s], level);
-    if (!rest) w->f_prev = note;
     w->dirty.store(true);
 }
 
@@ -586,6 +620,62 @@ static void notes_block(Plugin *w, bool playing, double beat0, double inc, int f
     }
     if (w->n_cur >= 0 && w->n_off >= 0 && w->n_off < end) note_off_now(w, w->n_off);
     if (last > w->n_last_k) w->n_last_k = last;
+}
+
+/* ---- TO CLIP ------------------------------------------------------------------------------------------------
+ * The note lane over `bars` from bar 1, by notes_block's rules (960 ticks per quarter): a step's note starts at its
+ * boundary; it ends after GATE of the step, at a rest (a slide into a rest), or where the next note starts - a slide
+ * into another pitch overlaps it by SLIDE_OVERLAP ticks so the synth glides, a slide into the same pitch holds it. */
+static const int CLIP_BARS[4] = {1, 2, 4, 8};
+static const long long SLIDE_OVERLAP = 10;
+static void render_clip(Plugin *w, int bars, std::vector<ClipNote> *out) {
+    const double sb = SEQ_BEATS[clampi(ui(w, IDX_SEQRATE), 0, 7)];
+    const int len = clampi(ui(w, IDX_SEQLEN), 1, 16);
+    const double gate = ui(w, IDX_NLEN) / 100.0, total_q = bars * 4.0;
+    const long long end_t = (long long)bars * 3840;
+    const bool flow = ui(w, IDX_FLOW) == 1;
+    FlowCtx fc = flow_ctx(w);
+    if (flow) { fc.phase = 0; fc.amp = 1; fc.prev = 0; }   /* a fresh line from bar 1, as FLOW starts one */
+    int sn[16], st[16];
+    for (int k = 0; k < 16; k++) { sn[k] = ui(w, IDX_SN[k]); st[k] = clampi(ui(w, IDX_ST[k]), 0, 4); }
+    int cur = -1, vel = 96;
+    long long on_t = 0;
+    double off = 0;   /* in quarters; < 0 = held (slide) */
+    auto q2t = [](double q) { return (long long)std::llround(q * 960.0); };
+    auto close = [&](long long t) {
+        if (cur < 0) return;
+        t = std::min(t, end_t);
+        if (t > on_t) out->push_back({cur, on_t, vel, t - on_t});
+        cur = -1;
+    };
+    for (long long k = 0; k * sb < total_q - 1e-9; k++) {
+        const double b = k * sb;
+        const int s = (int)(k % len);
+        if (flow) { float lv; flow_pick(fc, s, b, &sn[s], &st[s], &lv); }
+        if (cur >= 0 && off >= 0 && off <= b + 1e-9) close(q2t(off));
+        const int t = st[s];
+        if (t == T_REST) {
+            if (cur >= 0 && off < 0) close(q2t(b));
+            continue;
+        }
+        const int note = step_pitch(w, sn[s]);
+        const bool slide = t == T_SLIDE || t == T_ACC_SLD;
+        if (!(cur == note && off < 0)) {
+            if (cur >= 0) close(q2t(b) + (cur != note ? SLIDE_OVERLAP : 0));   /* slid into a new pitch: overlap */
+            cur = note;
+            on_t = q2t(b);
+            vel = (t == T_ACC || t == T_ACC_SLD) ? 127 : 96;
+        }
+        off = slide ? -1.0 : b + gate * sb;
+    }
+    if (cur >= 0) close(off >= 0 ? q2t(off) : end_t);
+}
+static void to_clip(Plugin *w) {
+    if (!w->clip) return;
+    const int bars = CLIP_BARS[clampi(ui(w, IDX_CLIPBARS), 0, 3)];
+    std::vector<ClipNote> notes;
+    render_clip(w, bars, &notes);
+    if (!w->clip->send(notes, (long long)bars * 3840)) w->clip->set_status("CLIP: laeuft noch ...");
 }
 
 static void set_param_now(Plugin *w, int32_t i, float n);
@@ -662,6 +752,7 @@ static void processReplacing(AEffect *e, float **in, float **out, int32_t n) {
         any = true;
         w->master(&w->fx, audioMasterAutomate, i, 0, 0, w->cache[i].load());
     }
+    if (w->clip && w->clip->revision() != w->clip_rev) { w->clip_rev = w->clip->revision(); any = true; }   /* CLIP moved on */
     if (any) w->need_update = true;
     /* at most one UpdateDisplay per 50 ms (FLOW writes steps all the time); a request inside that window waits */
     if (w->update_wait > 0) w->update_wait -= n;
@@ -680,7 +771,8 @@ static void set_param_now(Plugin *w, int32_t i, float n) {
         const bool d = n > 0.5f, rising = d && !w->down[i];
         w->down[i] = d;
         if (rising) {
-            if (i == IDX_SEQRND) { pattern_random(w); notes_random(w); }   /* RANDOM: the whole pattern, notes too */
+            if (i == IDX_TOCLIP) to_clip(w);                                /* TO CLIP: the note lane into the clip */
+            else if (i == IDX_SEQRND) { pattern_random(w); notes_random(w); }   /* RANDOM: the whole pattern, notes too */
             else if (i == IDX_NRND) notes_random(w);                        /* RND NOTES: only the notes */
             else { pattern_init(w); notes_init(w); }
             w->release[i] = 1; w->dirty.store(true);
@@ -820,6 +912,7 @@ static intptr_t dispatcher(AEffect *e, int32_t op, int32_t idx, intptr_t v, void
         const bool pop = popup_is(idx);
         const float n = pop ? w->open[idx] : w->cache[idx].load();
         char buf[32];
+        if (idx == IDX_CLIPST) { copy_str(p, w->clip ? w->clip->status().c_str() : "-", 48); return 1; }
         format_value(w, idx, norm_to_ui(&PARAMS[idx], n), n, buf, sizeof buf);
         copy_str(p, buf, 24);
         return 1;
@@ -914,6 +1007,7 @@ extern "C" __attribute__((visibility("default"))) AEffect *VSTPluginMain(audioMa
         IDX_FLOW = param_index("flow"); IDX_FSPEED = param_index("fspeed"); IDX_FHEIGHT = param_index("fheight");
         IDX_FWIDTH = param_index("fwidth"); IDX_FDRIFT = param_index("fdrift"); IDX_FDENS = param_index("fdens");
         IDX_CTLCH = param_index("ctlch");
+        IDX_TOCLIP = param_index("to_clip"); IDX_CLIPBARS = param_index("clip_bars"); IDX_CLIPST = param_index("clip_status");
     });
     Plugin *w = new Plugin();
     w->master = master;
@@ -922,6 +1016,7 @@ extern "C" __attribute__((visibility("default"))) AEffect *VSTPluginMain(audioMa
     w->dsp.setSampleRate(w->sr);
     port_open(w);
     w->hub_ok = w->hub.open("V-Filter", SEQHUB_MONO, 110, 40, 127);
+    w->clip.reset(new ClipBridge());
     AEffect *e = &w->fx;
     std::memset(e, 0, sizeof *e);
     e->magic = 0x56737450;

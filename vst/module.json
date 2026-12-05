@@ -1,825 +1,849 @@
 {
- "_comment": "Not a real Schwung module -- chain_params lists the VST parameters of vfilter_vst.cpp so mpc-vst-plugins' tools/gen_vst.py can generate params.h + the skin. Keys must match vfilter_vst.cpp. Start values the plugin sets itself (start_values()). Only append, never reorder. 0.3.0 appended the step sequencer (seq*, sv1..sv16 = vowel per step, sl1..sl16 = level per step). 0.4.0 appended the note lane (notes .. nrnd, sn1..sn16 = scale step per step, st1..st16 = rest/note/accent/slide), sent out through the plugin's own ALSA MIDI port 'V-Filter'. 0.5.0 appended FLOW (flow .. fdens): an endless generated line in a swinging corridor. 0.6.0 appended ctlch (CONTROL CH: OFF, 1-16; the channel the port 'Control In' listens on for CCs).",
- "chain_params": [
-  {
-   "key": "cutoff",
-   "name": "Cutoff",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "reso",
-   "name": "Resonance",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "f2",
-   "name": "Filter 2",
-   "min": -24,
-   "max": 24
-  },
-  {
-   "key": "drive",
-   "name": "Drive",
-   "min": 0,
-   "max": 30
-  },
-  {
-   "key": "sat",
-   "name": "Saturation",
-   "options": [
-    "OFF",
-    "SOFT",
-    "HARD",
-    "FOLD"
-   ]
-  },
-  {
-   "key": "emph",
-   "name": "Emphasis",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "envamt",
-   "name": "Env Amount",
-   "min": -48,
-   "max": 48
-  },
-  {
-   "key": "attack",
-   "name": "Attack",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "decay",
-   "name": "Decay",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "thresh",
-   "name": "Threshold",
-   "min": -60,
-   "max": 0
-  },
-  {
-   "key": "warmth",
-   "name": "Warmth",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "width",
-   "name": "Width",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "output",
-   "name": "Output",
-   "min": -24,
-   "max": 12
-  },
-  {
-   "key": "vowel",
-   "name": "Vowel",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "formant",
-   "name": "Formant",
-   "min": -12,
-   "max": 12
-  },
-  {
-   "key": "focus",
-   "name": "Focus",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "vmix",
-   "name": "Vowel Mix",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "venv",
-   "name": "Vowel Env",
-   "min": -100,
-   "max": 100
-  },
-  {
-   "key": "lforate",
-   "name": "LFO Rate",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "lfodepth",
-   "name": "LFO Depth",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "lfoshape",
-   "name": "LFO Shape",
-   "options": [
-    "TRI",
-    "RANDOM",
-    "STEP"
-   ]
-  },
-  {
-   "key": "seqrate",
-   "name": "Seq Rate",
-   "options": [
-    "1/4",
-    "1/8",
-    "1/8T",
-    "1/16",
-    "1/16T",
-    "1/32",
-    "1/32T",
-    "1/64"
-   ],
-   "default": "1/16"
-  },
-  {
-   "key": "seqlen",
-   "name": "Seq Steps",
-   "min": 1,
-   "max": 16,
-   "default": 16
-  },
-  {
-   "key": "seqdepth",
-   "name": "Seq Vowel",
-   "min": 0,
-   "max": 100,
-   "default": 0
-  },
-  {
-   "key": "seqgate",
-   "name": "Seq Gate",
-   "min": 0,
-   "max": 100,
-   "default": 0
-  },
-  {
-   "key": "seqcut",
-   "name": "Seq Filter",
-   "min": -48,
-   "max": 48,
-   "default": 0
-  },
-  {
-   "key": "seqglide",
-   "name": "Seq Glide",
-   "min": 0,
-   "max": 100,
-   "default": 0
-  },
-  {
-   "key": "seqrnd",
-   "name": "Seq Random",
-   "min": 0,
-   "max": 1,
-   "access": "write"
-  },
-  {
-   "key": "seqinit",
-   "name": "Seq Reset",
-   "min": 0,
-   "max": 1,
-   "access": "write"
-  },
-  {
-   "key": "sv1",
-   "name": "Vowel 1",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "sv2",
-   "name": "Vowel 2",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "sv3",
-   "name": "Vowel 3",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "sv4",
-   "name": "Vowel 4",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "sv5",
-   "name": "Vowel 5",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "sv6",
-   "name": "Vowel 6",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "sv7",
-   "name": "Vowel 7",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "sv8",
-   "name": "Vowel 8",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "sv9",
-   "name": "Vowel 9",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "sv10",
-   "name": "Vowel 10",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "sv11",
-   "name": "Vowel 11",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "sv12",
-   "name": "Vowel 12",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "sv13",
-   "name": "Vowel 13",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "sv14",
-   "name": "Vowel 14",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "sv15",
-   "name": "Vowel 15",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "sv16",
-   "name": "Vowel 16",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "sl1",
-   "name": "Level 1",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "sl2",
-   "name": "Level 2",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "sl3",
-   "name": "Level 3",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "sl4",
-   "name": "Level 4",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "sl5",
-   "name": "Level 5",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "sl6",
-   "name": "Level 6",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "sl7",
-   "name": "Level 7",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "sl8",
-   "name": "Level 8",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "sl9",
-   "name": "Level 9",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "sl10",
-   "name": "Level 10",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "sl11",
-   "name": "Level 11",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "sl12",
-   "name": "Level 12",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "sl13",
-   "name": "Level 13",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "sl14",
-   "name": "Level 14",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "sl15",
-   "name": "Level 15",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "sl16",
-   "name": "Level 16",
-   "min": 0,
-   "max": 100
-  },
-  {
-   "key": "notes",
-   "name": "Notes",
-   "options": [
-    "OFF",
-    "ON"
-   ],
-   "default": "OFF"
-  },
-  {
-   "key": "root",
-   "name": "Root",
-   "min": 24,
-   "max": 96,
-   "default": 48
-  },
-  {
-   "key": "scale",
-   "name": "Scale",
-   "options": [
-    "CHROM",
-    "MAJOR",
-    "MINOR",
-    "DORIAN",
-    "PHRYG",
-    "GOA",
-    "HARM MIN",
-    "PENT MIN"
-   ],
-   "default": "GOA"
-  },
-  {
-   "key": "nrange",
-   "name": "Note Range",
-   "min": 1,
-   "max": 3,
-   "default": 1
-  },
-  {
-   "key": "nlen",
-   "name": "Note Length",
-   "min": 10,
-   "max": 100,
-   "default": 60
-  },
-  {
-   "key": "nch",
-   "name": "MIDI Channel",
-   "min": 1,
-   "max": 16,
-   "default": 1
-  },
-  {
-   "key": "nrnd",
-   "name": "Random Notes",
-   "min": 0,
-   "max": 1,
-   "access": "write"
-  },
-  {
-   "key": "sn1",
-   "name": "Note 1",
-   "min": -14,
-   "max": 14,
-   "default": 0
-  },
-  {
-   "key": "sn2",
-   "name": "Note 2",
-   "min": -14,
-   "max": 14,
-   "default": 0
-  },
-  {
-   "key": "sn3",
-   "name": "Note 3",
-   "min": -14,
-   "max": 14,
-   "default": 0
-  },
-  {
-   "key": "sn4",
-   "name": "Note 4",
-   "min": -14,
-   "max": 14,
-   "default": 0
-  },
-  {
-   "key": "sn5",
-   "name": "Note 5",
-   "min": -14,
-   "max": 14,
-   "default": 0
-  },
-  {
-   "key": "sn6",
-   "name": "Note 6",
-   "min": -14,
-   "max": 14,
-   "default": 0
-  },
-  {
-   "key": "sn7",
-   "name": "Note 7",
-   "min": -14,
-   "max": 14,
-   "default": 0
-  },
-  {
-   "key": "sn8",
-   "name": "Note 8",
-   "min": -14,
-   "max": 14,
-   "default": 0
-  },
-  {
-   "key": "sn9",
-   "name": "Note 9",
-   "min": -14,
-   "max": 14,
-   "default": 0
-  },
-  {
-   "key": "sn10",
-   "name": "Note 10",
-   "min": -14,
-   "max": 14,
-   "default": 0
-  },
-  {
-   "key": "sn11",
-   "name": "Note 11",
-   "min": -14,
-   "max": 14,
-   "default": 0
-  },
-  {
-   "key": "sn12",
-   "name": "Note 12",
-   "min": -14,
-   "max": 14,
-   "default": 0
-  },
-  {
-   "key": "sn13",
-   "name": "Note 13",
-   "min": -14,
-   "max": 14,
-   "default": 0
-  },
-  {
-   "key": "sn14",
-   "name": "Note 14",
-   "min": -14,
-   "max": 14,
-   "default": 0
-  },
-  {
-   "key": "sn15",
-   "name": "Note 15",
-   "min": -14,
-   "max": 14,
-   "default": 0
-  },
-  {
-   "key": "sn16",
-   "name": "Note 16",
-   "min": -14,
-   "max": 14,
-   "default": 0
-  },
-  {
-   "key": "st1",
-   "name": "Trig 1",
-   "options": [
-    "REST",
-    "NOTE",
-    "ACC",
-    "SLIDE",
-    "ACC SLD"
-   ],
-   "default": "NOTE"
-  },
-  {
-   "key": "st2",
-   "name": "Trig 2",
-   "options": [
-    "REST",
-    "NOTE",
-    "ACC",
-    "SLIDE",
-    "ACC SLD"
-   ],
-   "default": "NOTE"
-  },
-  {
-   "key": "st3",
-   "name": "Trig 3",
-   "options": [
-    "REST",
-    "NOTE",
-    "ACC",
-    "SLIDE",
-    "ACC SLD"
-   ],
-   "default": "NOTE"
-  },
-  {
-   "key": "st4",
-   "name": "Trig 4",
-   "options": [
-    "REST",
-    "NOTE",
-    "ACC",
-    "SLIDE",
-    "ACC SLD"
-   ],
-   "default": "NOTE"
-  },
-  {
-   "key": "st5",
-   "name": "Trig 5",
-   "options": [
-    "REST",
-    "NOTE",
-    "ACC",
-    "SLIDE",
-    "ACC SLD"
-   ],
-   "default": "NOTE"
-  },
-  {
-   "key": "st6",
-   "name": "Trig 6",
-   "options": [
-    "REST",
-    "NOTE",
-    "ACC",
-    "SLIDE",
-    "ACC SLD"
-   ],
-   "default": "NOTE"
-  },
-  {
-   "key": "st7",
-   "name": "Trig 7",
-   "options": [
-    "REST",
-    "NOTE",
-    "ACC",
-    "SLIDE",
-    "ACC SLD"
-   ],
-   "default": "NOTE"
-  },
-  {
-   "key": "st8",
-   "name": "Trig 8",
-   "options": [
-    "REST",
-    "NOTE",
-    "ACC",
-    "SLIDE",
-    "ACC SLD"
-   ],
-   "default": "NOTE"
-  },
-  {
-   "key": "st9",
-   "name": "Trig 9",
-   "options": [
-    "REST",
-    "NOTE",
-    "ACC",
-    "SLIDE",
-    "ACC SLD"
-   ],
-   "default": "NOTE"
-  },
-  {
-   "key": "st10",
-   "name": "Trig 10",
-   "options": [
-    "REST",
-    "NOTE",
-    "ACC",
-    "SLIDE",
-    "ACC SLD"
-   ],
-   "default": "NOTE"
-  },
-  {
-   "key": "st11",
-   "name": "Trig 11",
-   "options": [
-    "REST",
-    "NOTE",
-    "ACC",
-    "SLIDE",
-    "ACC SLD"
-   ],
-   "default": "NOTE"
-  },
-  {
-   "key": "st12",
-   "name": "Trig 12",
-   "options": [
-    "REST",
-    "NOTE",
-    "ACC",
-    "SLIDE",
-    "ACC SLD"
-   ],
-   "default": "NOTE"
-  },
-  {
-   "key": "st13",
-   "name": "Trig 13",
-   "options": [
-    "REST",
-    "NOTE",
-    "ACC",
-    "SLIDE",
-    "ACC SLD"
-   ],
-   "default": "NOTE"
-  },
-  {
-   "key": "st14",
-   "name": "Trig 14",
-   "options": [
-    "REST",
-    "NOTE",
-    "ACC",
-    "SLIDE",
-    "ACC SLD"
-   ],
-   "default": "NOTE"
-  },
-  {
-   "key": "st15",
-   "name": "Trig 15",
-   "options": [
-    "REST",
-    "NOTE",
-    "ACC",
-    "SLIDE",
-    "ACC SLD"
-   ],
-   "default": "NOTE"
-  },
-  {
-   "key": "st16",
-   "name": "Trig 16",
-   "options": [
-    "REST",
-    "NOTE",
-    "ACC",
-    "SLIDE",
-    "ACC SLD"
-   ],
-   "default": "NOTE"
-  },
-  {
-   "key": "flow",
-   "name": "Flow",
-   "options": [
-    "OFF",
-    "ON"
-   ],
-   "default": "OFF"
-  },
-  {
-   "key": "fspeed",
-   "name": "Flow Speed",
-   "min": 1,
-   "max": 16,
-   "default": 4
-  },
-  {
-   "key": "fheight",
-   "name": "Flow Height",
-   "min": 0,
-   "max": 14,
-   "default": 5
-  },
-  {
-   "key": "fwidth",
-   "name": "Flow Width",
-   "min": 0,
-   "max": 7,
-   "default": 1
-  },
-  {
-   "key": "fdrift",
-   "name": "Flow Drift",
-   "min": 0,
-   "max": 100,
-   "default": 30
-  },
-  {
-   "key": "fdens",
-   "name": "Flow Density",
-   "min": 0,
-   "max": 100,
-   "default": 80
-  },
-  {
-   "key": "ctlch",
-   "name": "Control Ch",
-   "options": [
-    "OFF",
-    "1",
-    "2",
-    "3",
-    "4",
-    "5",
-    "6",
-    "7",
-    "8",
-    "9",
-    "10",
-    "11",
-    "12",
-    "13",
-    "14",
-    "15",
-    "16"
-   ],
-   "default": "12"
-  }
- ]
+  "_comment": "Not a real Schwung module -- chain_params lists the VST parameters of vfilter_vst.cpp so mpc-vst-plugins' tools/gen_vst.py can generate params.h + the skin. Keys must match vfilter_vst.cpp. Start values the plugin sets itself (start_values()). Only append, never reorder. 0.3.0 appended the step sequencer (seq*, sv1..sv16 = vowel per step, sl1..sl16 = level per step). 0.4.0 appended the note lane (notes .. nrnd, sn1..sn16 = scale step per step, st1..st16 = rest/note/accent/slide), sent out through the plugin's own ALSA MIDI port 'V-Filter'. 0.5.0 appended FLOW (flow .. fdens): an endless generated line in a swinging corridor. 0.6.0 appended ctlch (CONTROL CH: OFF, 1-16; the channel the port 'Control In' listens on for CCs).",
+  "chain_params": [
+    {
+      "key": "cutoff",
+      "name": "Cutoff",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "reso",
+      "name": "Resonance",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "f2",
+      "name": "Filter 2",
+      "min": -24,
+      "max": 24
+    },
+    {
+      "key": "drive",
+      "name": "Drive",
+      "min": 0,
+      "max": 30
+    },
+    {
+      "key": "sat",
+      "name": "Saturation",
+      "options": [
+        "OFF",
+        "SOFT",
+        "HARD",
+        "FOLD"
+      ]
+    },
+    {
+      "key": "emph",
+      "name": "Emphasis",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "envamt",
+      "name": "Env Amount",
+      "min": -48,
+      "max": 48
+    },
+    {
+      "key": "attack",
+      "name": "Attack",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "decay",
+      "name": "Decay",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "thresh",
+      "name": "Threshold",
+      "min": -60,
+      "max": 0
+    },
+    {
+      "key": "warmth",
+      "name": "Warmth",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "width",
+      "name": "Width",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "output",
+      "name": "Output",
+      "min": -24,
+      "max": 12
+    },
+    {
+      "key": "vowel",
+      "name": "Vowel",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "formant",
+      "name": "Formant",
+      "min": -12,
+      "max": 12
+    },
+    {
+      "key": "focus",
+      "name": "Focus",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "vmix",
+      "name": "Vowel Mix",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "venv",
+      "name": "Vowel Env",
+      "min": -100,
+      "max": 100
+    },
+    {
+      "key": "lforate",
+      "name": "LFO Rate",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "lfodepth",
+      "name": "LFO Depth",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "lfoshape",
+      "name": "LFO Shape",
+      "options": [
+        "TRI",
+        "RANDOM",
+        "STEP"
+      ]
+    },
+    {
+      "key": "seqrate",
+      "name": "Seq Rate",
+      "options": [
+        "1/4",
+        "1/8",
+        "1/8T",
+        "1/16",
+        "1/16T",
+        "1/32",
+        "1/32T",
+        "1/64"
+      ],
+      "default": "1/16"
+    },
+    {
+      "key": "seqlen",
+      "name": "Seq Steps",
+      "min": 1,
+      "max": 16,
+      "default": 16
+    },
+    {
+      "key": "seqdepth",
+      "name": "Seq Vowel",
+      "min": 0,
+      "max": 100,
+      "default": 0
+    },
+    {
+      "key": "seqgate",
+      "name": "Seq Gate",
+      "min": 0,
+      "max": 100,
+      "default": 0
+    },
+    {
+      "key": "seqcut",
+      "name": "Seq Filter",
+      "min": -48,
+      "max": 48,
+      "default": 0
+    },
+    {
+      "key": "seqglide",
+      "name": "Seq Glide",
+      "min": 0,
+      "max": 100,
+      "default": 0
+    },
+    {
+      "key": "seqrnd",
+      "name": "Seq Random",
+      "min": 0,
+      "max": 1,
+      "access": "write"
+    },
+    {
+      "key": "seqinit",
+      "name": "Seq Reset",
+      "min": 0,
+      "max": 1,
+      "access": "write"
+    },
+    {
+      "key": "sv1",
+      "name": "Vowel 1",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "sv2",
+      "name": "Vowel 2",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "sv3",
+      "name": "Vowel 3",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "sv4",
+      "name": "Vowel 4",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "sv5",
+      "name": "Vowel 5",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "sv6",
+      "name": "Vowel 6",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "sv7",
+      "name": "Vowel 7",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "sv8",
+      "name": "Vowel 8",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "sv9",
+      "name": "Vowel 9",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "sv10",
+      "name": "Vowel 10",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "sv11",
+      "name": "Vowel 11",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "sv12",
+      "name": "Vowel 12",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "sv13",
+      "name": "Vowel 13",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "sv14",
+      "name": "Vowel 14",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "sv15",
+      "name": "Vowel 15",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "sv16",
+      "name": "Vowel 16",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "sl1",
+      "name": "Level 1",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "sl2",
+      "name": "Level 2",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "sl3",
+      "name": "Level 3",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "sl4",
+      "name": "Level 4",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "sl5",
+      "name": "Level 5",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "sl6",
+      "name": "Level 6",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "sl7",
+      "name": "Level 7",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "sl8",
+      "name": "Level 8",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "sl9",
+      "name": "Level 9",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "sl10",
+      "name": "Level 10",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "sl11",
+      "name": "Level 11",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "sl12",
+      "name": "Level 12",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "sl13",
+      "name": "Level 13",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "sl14",
+      "name": "Level 14",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "sl15",
+      "name": "Level 15",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "sl16",
+      "name": "Level 16",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "notes",
+      "name": "Notes",
+      "options": [
+        "OFF",
+        "ON"
+      ],
+      "default": "OFF"
+    },
+    {
+      "key": "root",
+      "name": "Root",
+      "min": 24,
+      "max": 96,
+      "default": 48
+    },
+    {
+      "key": "scale",
+      "name": "Scale",
+      "options": [
+        "CHROM",
+        "MAJOR",
+        "MINOR",
+        "DORIAN",
+        "PHRYG",
+        "GOA",
+        "HARM MIN",
+        "PENT MIN"
+      ],
+      "default": "GOA"
+    },
+    {
+      "key": "nrange",
+      "name": "Note Range",
+      "min": 1,
+      "max": 3,
+      "default": 1
+    },
+    {
+      "key": "nlen",
+      "name": "Note Length",
+      "min": 10,
+      "max": 100,
+      "default": 60
+    },
+    {
+      "key": "nch",
+      "name": "MIDI Channel",
+      "min": 1,
+      "max": 16,
+      "default": 1
+    },
+    {
+      "key": "nrnd",
+      "name": "Random Notes",
+      "min": 0,
+      "max": 1,
+      "access": "write"
+    },
+    {
+      "key": "sn1",
+      "name": "Note 1",
+      "min": -14,
+      "max": 14,
+      "default": 0
+    },
+    {
+      "key": "sn2",
+      "name": "Note 2",
+      "min": -14,
+      "max": 14,
+      "default": 0
+    },
+    {
+      "key": "sn3",
+      "name": "Note 3",
+      "min": -14,
+      "max": 14,
+      "default": 0
+    },
+    {
+      "key": "sn4",
+      "name": "Note 4",
+      "min": -14,
+      "max": 14,
+      "default": 0
+    },
+    {
+      "key": "sn5",
+      "name": "Note 5",
+      "min": -14,
+      "max": 14,
+      "default": 0
+    },
+    {
+      "key": "sn6",
+      "name": "Note 6",
+      "min": -14,
+      "max": 14,
+      "default": 0
+    },
+    {
+      "key": "sn7",
+      "name": "Note 7",
+      "min": -14,
+      "max": 14,
+      "default": 0
+    },
+    {
+      "key": "sn8",
+      "name": "Note 8",
+      "min": -14,
+      "max": 14,
+      "default": 0
+    },
+    {
+      "key": "sn9",
+      "name": "Note 9",
+      "min": -14,
+      "max": 14,
+      "default": 0
+    },
+    {
+      "key": "sn10",
+      "name": "Note 10",
+      "min": -14,
+      "max": 14,
+      "default": 0
+    },
+    {
+      "key": "sn11",
+      "name": "Note 11",
+      "min": -14,
+      "max": 14,
+      "default": 0
+    },
+    {
+      "key": "sn12",
+      "name": "Note 12",
+      "min": -14,
+      "max": 14,
+      "default": 0
+    },
+    {
+      "key": "sn13",
+      "name": "Note 13",
+      "min": -14,
+      "max": 14,
+      "default": 0
+    },
+    {
+      "key": "sn14",
+      "name": "Note 14",
+      "min": -14,
+      "max": 14,
+      "default": 0
+    },
+    {
+      "key": "sn15",
+      "name": "Note 15",
+      "min": -14,
+      "max": 14,
+      "default": 0
+    },
+    {
+      "key": "sn16",
+      "name": "Note 16",
+      "min": -14,
+      "max": 14,
+      "default": 0
+    },
+    {
+      "key": "st1",
+      "name": "Trig 1",
+      "options": [
+        "REST",
+        "NOTE",
+        "ACC",
+        "SLIDE",
+        "ACC SLD"
+      ],
+      "default": "NOTE"
+    },
+    {
+      "key": "st2",
+      "name": "Trig 2",
+      "options": [
+        "REST",
+        "NOTE",
+        "ACC",
+        "SLIDE",
+        "ACC SLD"
+      ],
+      "default": "NOTE"
+    },
+    {
+      "key": "st3",
+      "name": "Trig 3",
+      "options": [
+        "REST",
+        "NOTE",
+        "ACC",
+        "SLIDE",
+        "ACC SLD"
+      ],
+      "default": "NOTE"
+    },
+    {
+      "key": "st4",
+      "name": "Trig 4",
+      "options": [
+        "REST",
+        "NOTE",
+        "ACC",
+        "SLIDE",
+        "ACC SLD"
+      ],
+      "default": "NOTE"
+    },
+    {
+      "key": "st5",
+      "name": "Trig 5",
+      "options": [
+        "REST",
+        "NOTE",
+        "ACC",
+        "SLIDE",
+        "ACC SLD"
+      ],
+      "default": "NOTE"
+    },
+    {
+      "key": "st6",
+      "name": "Trig 6",
+      "options": [
+        "REST",
+        "NOTE",
+        "ACC",
+        "SLIDE",
+        "ACC SLD"
+      ],
+      "default": "NOTE"
+    },
+    {
+      "key": "st7",
+      "name": "Trig 7",
+      "options": [
+        "REST",
+        "NOTE",
+        "ACC",
+        "SLIDE",
+        "ACC SLD"
+      ],
+      "default": "NOTE"
+    },
+    {
+      "key": "st8",
+      "name": "Trig 8",
+      "options": [
+        "REST",
+        "NOTE",
+        "ACC",
+        "SLIDE",
+        "ACC SLD"
+      ],
+      "default": "NOTE"
+    },
+    {
+      "key": "st9",
+      "name": "Trig 9",
+      "options": [
+        "REST",
+        "NOTE",
+        "ACC",
+        "SLIDE",
+        "ACC SLD"
+      ],
+      "default": "NOTE"
+    },
+    {
+      "key": "st10",
+      "name": "Trig 10",
+      "options": [
+        "REST",
+        "NOTE",
+        "ACC",
+        "SLIDE",
+        "ACC SLD"
+      ],
+      "default": "NOTE"
+    },
+    {
+      "key": "st11",
+      "name": "Trig 11",
+      "options": [
+        "REST",
+        "NOTE",
+        "ACC",
+        "SLIDE",
+        "ACC SLD"
+      ],
+      "default": "NOTE"
+    },
+    {
+      "key": "st12",
+      "name": "Trig 12",
+      "options": [
+        "REST",
+        "NOTE",
+        "ACC",
+        "SLIDE",
+        "ACC SLD"
+      ],
+      "default": "NOTE"
+    },
+    {
+      "key": "st13",
+      "name": "Trig 13",
+      "options": [
+        "REST",
+        "NOTE",
+        "ACC",
+        "SLIDE",
+        "ACC SLD"
+      ],
+      "default": "NOTE"
+    },
+    {
+      "key": "st14",
+      "name": "Trig 14",
+      "options": [
+        "REST",
+        "NOTE",
+        "ACC",
+        "SLIDE",
+        "ACC SLD"
+      ],
+      "default": "NOTE"
+    },
+    {
+      "key": "st15",
+      "name": "Trig 15",
+      "options": [
+        "REST",
+        "NOTE",
+        "ACC",
+        "SLIDE",
+        "ACC SLD"
+      ],
+      "default": "NOTE"
+    },
+    {
+      "key": "st16",
+      "name": "Trig 16",
+      "options": [
+        "REST",
+        "NOTE",
+        "ACC",
+        "SLIDE",
+        "ACC SLD"
+      ],
+      "default": "NOTE"
+    },
+    {
+      "key": "flow",
+      "name": "Flow",
+      "options": [
+        "OFF",
+        "ON"
+      ],
+      "default": "OFF"
+    },
+    {
+      "key": "fspeed",
+      "name": "Flow Speed",
+      "min": 1,
+      "max": 16,
+      "default": 4
+    },
+    {
+      "key": "fheight",
+      "name": "Flow Height",
+      "min": 0,
+      "max": 14,
+      "default": 5
+    },
+    {
+      "key": "fwidth",
+      "name": "Flow Width",
+      "min": 0,
+      "max": 7,
+      "default": 1
+    },
+    {
+      "key": "fdrift",
+      "name": "Flow Drift",
+      "min": 0,
+      "max": 100,
+      "default": 30
+    },
+    {
+      "key": "fdens",
+      "name": "Flow Density",
+      "min": 0,
+      "max": 100,
+      "default": 80
+    },
+    {
+      "key": "ctlch",
+      "name": "Control Ch",
+      "options": [
+        "OFF",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16"
+      ],
+      "default": "12"
+    },
+    {
+      "key": "to_clip",
+      "name": "To Clip",
+      "min": 0,
+      "max": 1,
+      "access": "write"
+    },
+    {
+      "key": "clip_bars",
+      "name": "Clip Len",
+      "options": [
+        "1 BAR",
+        "2 BARS",
+        "4 BARS",
+        "8 BARS"
+      ],
+      "default": "4 BARS"
+    },
+    {
+      "key": "clip_status",
+      "name": "Clip",
+      "min": 0,
+      "max": 1
+    }
+  ]
 }

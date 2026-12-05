@@ -105,3 +105,6 @@ fwidth
 fdrift
 fdens
 ctlch
+to_clip
+clip_bars
+clip_status

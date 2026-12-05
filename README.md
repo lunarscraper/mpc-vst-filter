@@ -100,6 +100,22 @@ Generators neu; die Zeilen `#@look`, `#@title`, `#@frame`, `#@text` in `layout.c
 nutzt dafür open-mpc/mpc-vst-plugins Stand 1af05b9 (wie Rattler; installiert nach „VST2 Plugins“ ab MPC OS 3.10.1).
 Nach dem Installieren die Force einmal neu starten: MPC lädt einen geänderten Skin erst nach einem Neustart.
 
+## TO CLIP (seit 0.8.0): die Notenspur in einen Clip schreiben
+
+Neuer Tab **CLIP**: schreibt die Notenspur als Noten in den Clip, der auf der Force gewählt ist (Clip Matrix), etwa
+auf die Spur von Okto oder PolyForce, die der V-Filter spielt. Voraussetzung: **mpc-clip-bridge** (lunarscraper-Fork
+1.3.1 mit Force-Profil) ist auf der Force installiert.
+
+1. Auf der Force den Clip wählen (ein leerer Platz bekommt einen neuen Clip).
+2. **CLIP LEN** (1, 2, 4, 8 Takte) einstellen und **TO CLIP** drücken (oder CC 67). Das Feld darunter zeigt das
+   Ergebnis, z. B. `CLIP: Spur 4 / Clip 2 - 41 Noten, 4 Takte`.
+
+Geschrieben wird, was die Notenspur ab Takt 1 spielt: SEQ RATE, Schrittzahl, NOTE LENGTH, Akzente als Velocity 127,
+Slides als überlappende Noten (ein Slide auf dieselbe Tonhöhe bleibt eine lange Note), Pausen. Mit **FLOW** an sind
+es die nächsten Takte einer frischen Linie nach den FLOW-Reglern (berechnet auf einer Kopie, die laufende Linie wird
+nicht verändert). Die Vokal- und Pegel-Spur bleibt im Plugin – sie ist Filter, keine Note. Die Noten des Clips werden
+ersetzt (ein Undo-Schritt auf der Force, dazu einer für die Länge). Um nur den Clip zu hören, NOTES auf OFF stellen.
+
 ## Steuerung per MIDI-CC (seit 0.6.0)
 
 Der V-Filter hat neben seinem Ausgang „V-Filter“ einen zweiten MIDI-Port **Control In**. Er verbindet sich
@@ -126,8 +142,8 @@ RND NOTES lösen aus, wenn der Wert über 64 steigt.
 | 30 | Warmth | 52 | Seq Vowel | 73 | Flow Width |
 | 31 | Width | 53 | Seq Gate | 74 | Flow Drift |
 | 32 | Output | 54 | Seq Filter | 75 | Flow Density |
-| | | 55 | Glide | | |
-| | | 56 | RANDOM | | |
+| | | 55 | Glide | 67 | TO CLIP |
+| | | 56 | RANDOM | 68 | Clip Len |
 | | | 57 | RESET | | |
 
 **CC 80–95** = Vokal der Steps 1–16, **CC 96–111** = Pegel der Steps 1–16 – ideal für die 16 Encoder eines

@@ -18,6 +18,7 @@
 #include <vector>
 #include <dlfcn.h>
 #include "seqhub.h"
+#include "fake_bridge.h"   /* TO CLIP against a fake mpc-clip-bridge */
 
 struct AEffect;
 typedef intptr_t (*audioMasterCallback)(AEffect *, int32_t, int32_t, intptr_t, void *, float);
@@ -76,7 +77,7 @@ static void set(AEffect *e, const char *name, int v) {
     if (!std::strncmp(name, "Vowel ", 6) || !std::strncmp(name, "Level ", 6)) { e->setParameter(e, param(e, name), v / 100.0f); return; }
     static const R nq[] = {{"Notes", 0, 1}, {"Root", 24, 96}, {"Scale", 0, 7}, {"Note Range", 1, 3}, {"Note Length", 10, 100},
                            {"MIDI Channel", 1, 16}, {"Random Notes", 0, 1}, {"Flow", 0, 1}, {"Flow Speed", 1, 16},
-                           {"Flow Height", 0, 14}, {"Flow Width", 0, 7}, {"Flow Drift", 0, 100}, {"Flow Density", 0, 100}};
+                           {"Flow Height", 0, 14}, {"Flow Width", 0, 7}, {"Flow Drift", 0, 100}, {"Flow Density", 0, 100}, {"Clip Len", 0, 3}};
     for (auto &x : nq) if (!std::strcmp(x.n, name)) { e->setParameter(e, param(e, name), (float)(v - x.lo) / (x.hi - x.lo)); return; }
     if (!std::strncmp(name, "Note ", 5)) { e->setParameter(e, param(e, name), (v + 14) / 28.0f); return; }
     if (!std::strncmp(name, "Trig ", 5)) { e->setParameter(e, param(e, name), v / 4.0f); return; }
@@ -132,6 +133,7 @@ static void neutral(AEffect *e) {
 static void silence(AEffect *e, double sec) { run(e, 100, 0.0, sec); }
 
 int main(int argc, char **argv) {
+    setenv("MPC_EXT_SOCK", "/tmp/vfilter_fake_bridge.sock", 1);
     void *h = dlopen(argc > 1 ? argv[1] : "./vfilter.so", RTLD_NOW | RTLD_LOCAL);
     if (!h) { std::printf("FAILED: dlopen %s\n", dlerror()); return 1; }
     auto mainf = (AEffect * (*)(audioMasterCallback)) dlsym(h, "VSTPluginMain");
@@ -495,6 +497,41 @@ int main(int argc, char **argv) {
                 CHECK(slot >= 0 && d.kind == SEQHUB_MONO && d.nlanes == 1 && d.running && d.lane[0].ch == 3 && !d.lane[0].mute &&
                       d.vel[0][0] == 96 && d.vel[0][1] == 127 && d.vel[0][2] == 0 && d.note[0][0] == 60 && d.note[0][1] == 61 &&
                       d.note[0][3] == 63 && d.lane[0].pos >= 14 && d.lane[0].pos <= 15, "hub: the step line is not published as written");
+            }
+            {   /* TO CLIP (0.8.0): the same bar into the selected clip through a fake mpc-clip-bridge */
+                FakeBridge fb;
+                fb.start(std::getenv("MPC_EXT_SOCK"));
+                set(e, "Clip Len", 0);   /* 1 BAR */
+                const int tc = param(e, "To Clip");
+                e->setParameter(e, tc, 1.0f);
+                e->setParameter(e, tc, 0.0f);
+                std::string st;
+                for (int i = 0; i < 300; i++) {
+                    st = display(e, "Clip");
+                    if (!st.compare(0, 5, "CLIP:") && st.find("sending") == std::string::npos && st.find("bereit") == std::string::npos) break;
+                    usleep(10000);
+                }
+                /* C3 0-120, C#3 accent 240-360, D#3 720 slid into E3 at 960 (+10 overlap), E3 960-1080,
+                   F3 1200 slid into F3 (held) to G3 at 1680 (+10), G3 1680-1800 */
+                const char *want[] = {"60 0 96 120 100", "61 240 127 120 100", "63 720 96 250 100", "64 960 96 120 100",
+                                      "65 1200 96 490 100", "67 1680 96 120 100"};
+                bool same = fb.notes.size() == 6;
+                for (int i = 0; same && i < 6; i++) same = fb.notes[i] == want[i];
+                if (!same) for (auto &x : fb.notes) std::printf("    clip: %s\n", x.c_str());
+                CHECK(same && fb.count("SET_LEN 2 3 3840") == 1 && st.find("6 Noten, 1 Takt") != std::string::npos,
+                      "TO CLIP did not write the bar as played (%s)", st.c_str());
+                fb.clear();
+                set(e, "Flow", 1);
+                set(e, "Clip Len", 2);   /* 4 BARS: FLOW's coming line */
+                e->setParameter(e, tc, 1.0f);
+                e->setParameter(e, tc, 0.0f);
+                for (int i = 0; i < 300; i++) { st = display(e, "Clip"); if (st.find("4 Takte") != std::string::npos) break; usleep(10000); }
+                int bad = 0;
+                for (auto &x : fb.notes) { int n, v, pr; long long t, l; if (std::sscanf(x.c_str(), "%d %lld %d %lld %d", &n, &t, &v, &l, &pr) != 5 || t < 0 || t + l > 15360 || l < 1) bad++; }
+                std::printf("  TO CLIP with FLOW, 4 bars: %zu notes (%s)\n", fb.notes.size(), st.c_str());
+                CHECK(fb.notes.size() > 20 && bad == 0 && fb.count("SET_LEN 2 3 15360") == 1, "TO CLIP with FLOW (%zu notes, %d bad)", fb.notes.size(), bad);
+                set(e, "Flow", 0);
+                fb.finish();
             }
             /* the second bar repeats it */
             clr(); run(e, 100, 0.0, 2.0);
